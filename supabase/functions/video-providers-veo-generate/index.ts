@@ -155,7 +155,8 @@ serve(async (req) => {
   const parameters: Record<string, unknown> = {
     aspectRatio,
     durationSeconds: duration,
-    personGeneration: "allow_all",
+    // Veo 3.x takes "allow_all" for text-to-video only; with a starting image it takes "allow_adult"
+    personGeneration: instance.image ? "allow_adult" : "allow_all",
     resolution,
   };
   if (typeof parsed.seed === "number") parameters.seed = parsed.seed;
