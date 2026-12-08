@@ -39,7 +39,7 @@ export type EstimateSpec = {
  */
 export function estimateRateCents(spec: EstimateSpec, resolution: string | undefined, referenceVideoCount = 0): number {
   if (spec.mode === "image_edit" && spec.centsPerImage && resolution) return spec.centsPerImage[resolution];
-  if ((spec.mode === "video_to_video" || spec.mode === "reference_to_video") && spec.resolutions && resolution) {
+  if ((spec.mode === "video_to_video" || spec.mode === "reference_to_video" || spec.mode === "image_to_video") && spec.resolutions && resolution) {
     if (spec.mode === "reference_to_video" && spec.resolutionsNoVideo && referenceVideoCount === 0) return spec.resolutionsNoVideo[resolution];
     return spec.resolutions[resolution];
   }

@@ -32,7 +32,8 @@ const DEFAULT_MODEL = "veo-3.1-generate-preview";
 const DEFAULT_DURATION = 8;
 const DEFAULT_ASPECT = "16:9";
 const DEFAULT_RESOLUTION = "1080p";
-const ALLOWED_ASPECTS = new Set(["16:9", "16:10"]);
+// 9:16 added 8 Dec 2026 for AVT's vertical plates (Veo 3.x renders portrait 9:16).
+const ALLOWED_ASPECTS = new Set(["16:9", "16:10", "9:16"]);
 const ALLOWED_RESOLUTIONS = new Set(["720p", "1080p"]);
 const VEO_CENTS_PER_SECOND = 50;
 

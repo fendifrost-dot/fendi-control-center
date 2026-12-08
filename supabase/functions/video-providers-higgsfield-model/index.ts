@@ -60,6 +60,7 @@ type ModelSpec = {
   aspects?: string[];           // reference-to-video / image_edit: allowed aspect_ratio values
   centsPerImage?: Record<string, number>;   // image_edit: cents per image by `resolution` tier
   imageFields?: string[];       // image_edit: optional input fields passed through when supplied (quality, negative_prompt, seed, …)
+  i2vResolutions?: string[];    // image-to-video with no price table: the `resolution` values the model accepts (estimate stays centsPerSecond)
 };
 
 // Catalogue allowlist. Keys are what callers pass as modelVariant. `fields` is exactly the optional
@@ -70,6 +71,12 @@ const MODELS: Record<string, ModelSpec> = {
   "kling-2.5-turbo-pro-t2v":      { path: "/kling-video/v2.5-turbo/pro/text-to-video",      mode: "text_to_video",  durations: [5, 10], fields: ["cfg_scale", "negative_prompt"],                 centsPerSecond: 7 },
   "kling-2.5-turbo-pro-i2v":      { path: "/kling-video/v2.5-turbo/pro/image-to-video",     mode: "image_to_video", durations: [5, 10], fields: ["cfg_scale", "negative_prompt"],                 centsPerSecond: 7 },
   "kling-2.5-turbo-standard-i2v": { path: "/kling-video/v2.5-turbo/standard/image-to-video", mode: "image_to_video", durations: [5, 10], fields: ["cfg_scale", "negative_prompt"],                 centsPerSecond: 4 },
+  // First-frame image-to-video (8 Dec 2026, AVT "Animate the plate" model picker; Fendi: the button offers every model we
+  // have and the user picks). Paths and inputs read the same day from open.higgsfield.ai/models/<path>/api-reference.
+  // Every one starts ON the still (image_url = first frame). Prices are the pages' "from $/s" figures unless a table is given.
+  "seedance-2.5-i2v":             { path: "/bytedance/seedance-2.5/image-to-video",          mode: "image_to_video", durations: [5, 10], fields: ["resolution", "generate_audio"], centsPerSecond: 26.47, resolutions: SEEDANCE_25_CENTS_NO_VIDEO },
+  "wan-3.0-i2v":                  { path: "/alibaba/wan-3.0/image-to-video",                 mode: "image_to_video", durations: [5, 10], fields: ["resolution", "aspect_ratio", "generate_audio"], centsPerSecond: 3.75, i2vResolutions: ["480p", "720p", "1080p"] },
+  "kling-4.0-i2v":                { path: "/kling-video/v4.0/image-to-video",                mode: "image_to_video", durations: [5, 10], fields: ["resolution"], centsPerSecond: 12.57, i2vResolutions: ["720p", "1080p"] },
   "hailuo-2.3-standard-t2v":      { path: "/minimax/hailuo-2.3/standard/text-to-video",      mode: "text_to_video",  durations: [6, 10], fields: ["prompt_optimizer"],                            centsPerSecond: 5 },
   "hailuo-2.3-standard-i2v":      { path: "/minimax/hailuo-2.3/standard/image-to-video",     mode: "image_to_video", durations: [6, 10], fields: ["prompt_optimizer"],                            centsPerSecond: 5 },
   // Genjutsu (Higgsfield's own video-to-video, released 2026-09-17; docs.higgsfield.ai/docs/models/genjutsu/*):
@@ -167,6 +174,12 @@ serve(async (req) => {
     if (spec.resolutions && !(resolution in spec.resolutions)) return jsonError("INVALID_INPUT", `resolution must be one of ${Object.keys(spec.resolutions).join(", ")}.`, 400, false);
     if (parsed.aspectRatio && spec.aspects && !spec.aspects.includes(parsed.aspectRatio)) return jsonError("INVALID_INPUT", `aspectRatio must be one of ${spec.aspects.join(", ")}.`, 400, false);
   }
+  if (spec.mode === "image_to_video" && extra.resolution !== undefined && (spec.resolutions || spec.i2vResolutions)) {
+    // first-frame models that take a size: validated against the model's own enum, then sent (the loop below skips it)
+    resolution = String(extra.resolution);
+    const allowed = spec.resolutions ? Object.keys(spec.resolutions) : spec.i2vResolutions!;
+    if (!allowed.includes(resolution)) return jsonError("INVALID_INPUT", `resolution must be one of ${allowed.join(", ")}.`, 400, false);
+  }
   if (spec.mode === "image_edit") {
     if (refImages.length < 1 || refImages.length > (spec.maxImages ?? 10)) return jsonError("INVALID_INPUT", `${requested} edits 1–${spec.maxImages ?? 10} reference images (referenceImageUrls or referenceImageUrl); the first is the frame to keep.`, 400, false);
     resolution = String(extra.resolution ?? "2k");
@@ -191,7 +204,7 @@ serve(async (req) => {
     }
     if ((spec.imageFields ?? []).includes("seed") && typeof parsed.seed === "number") input.seed = parsed.seed;
   }
-  if (spec.mode === "image_to_video") input.image_url = parsed.referenceImageUrl;
+  if (spec.mode === "image_to_video") { input.image_url = parsed.referenceImageUrl; if (resolution) input.resolution = resolution; }
   for (const f of spec.fields) {
     if (f === "resolution" || (spec.mode === "reference_to_video" && (f === "aspect_ratio" || f === "generate_audio"))) continue;   // set above, validated against the model's enums
     if (spec.mode === "video_to_video" && f === "generate_audio") { input.generate_audio = extra.generate_audio === true; continue; }   // never the provider's default (true)

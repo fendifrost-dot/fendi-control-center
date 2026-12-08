@@ -97,3 +97,10 @@ Deno.test("a model with no table for its mode falls back to centsPerSecond", () 
   assertEquals(estimateRateCents({ mode: "video_to_video", centsPerSecond: 9 }, "720p", 1), 9);
   assertEquals(estimateRateCents({ mode: "reference_to_video", centsPerSecond: 9 }, undefined, 0), 9);
 });
+
+Deno.test("first-frame image-to-video with a price table is priced by its resolution (Seedance 2.5 i2v, 8 Dec 2026)", () => {
+  const seedanceI2v = { mode: "image_to_video" as const, centsPerSecond: 26.47, resolutions: SEEDANCE_25_CENTS_NO_VIDEO };
+  assertEquals(estimateCostCents(seedanceI2v, "1080p", 5, 0), 326);   // 5 × 65.18 = 325.9
+  assertEquals(estimateCostCents(seedanceI2v, "480p", 5, 0), 59);     // 5 × 11.77 = 58.85
+  assertEquals(estimateCostCents(seedanceI2v, undefined, 5, 0), 132); // provider default 720p: 5 × 26.47 = 132.35
+});
