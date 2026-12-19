@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "supabase/functions/image-providers-gemini-generate/*.test.ts"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "supabase/functions/image-providers-gemini-generate/*.test.ts", "supabase/functions/_shared/video-providers/omni.test.ts"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
