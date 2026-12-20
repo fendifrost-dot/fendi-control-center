@@ -59,6 +59,11 @@ export function run(cmd, args, opts = {}) {
 }
 
 export function which(bin) {
+  // Node tests must never launch a real authenticated CLI.
+  if (process.env.NODE_TEST_CONTEXT) {
+    const fixture = join(BRIDGE_HOME, "bin", bin);
+    return existsSync(fixture) ? fixture : null;
+  }
   const dirs = ["/usr/local/bin", "/opt/homebrew/bin", join(HOME, ".local/bin"), join(HOME, ".claude/local"),
     ...(process.env.PATH ?? "").split(":")];
   for (const dir of dirs) {

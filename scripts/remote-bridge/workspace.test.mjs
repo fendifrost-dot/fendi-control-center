@@ -11,7 +11,7 @@ import { join } from "node:path";
 const root = mkdtempSync(join(tmpdir(), "bridge-ws-"));
 const bin = join(root, "bin");
 const repo = join(root, "repo");
-const home = join(root, "home");
+const home = root;
 mkdirSync(bin);
 mkdirSync(repo);
 const g = (cwd, ...a) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8" }).trim();

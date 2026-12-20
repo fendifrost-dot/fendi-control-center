@@ -1,3 +1,4 @@
+import MacReview from "./MacReview";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Home, RefreshCw, Send } from "lucide-react";
@@ -25,7 +26,7 @@ type CommandRow = {
 type BridgeHealth = {
   online?: boolean;
   queued_commands?: number;
-  bridge_token_configured?: boolean;
+
 };
 
 export default function RemoteControlPage() {
@@ -114,6 +115,9 @@ export default function RemoteControlPage() {
             </div>
           </div>
 
+          <MacReview />
+          <details className="space-y-4">
+            <summary className="cursor-pointer py-3 text-sm text-muted-foreground">Legacy owner console</summary>
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Bridge status</CardTitle>
@@ -123,9 +127,6 @@ export default function RemoteControlPage() {
                 {health?.online ? "Mac online" : "Mac offline"}
               </Badge>
               <Badge variant="outline">Queued: {health?.queued_commands ?? "—"}</Badge>
-              {!health?.bridge_token_configured && (
-                <span className="text-xs text-muted-foreground">Set REMOTE_BRIDGE_TOKEN in Supabase secrets</span>
-              )}
             </CardContent>
           </Card>
 
@@ -190,6 +191,7 @@ export default function RemoteControlPage() {
               ))}
             </CardContent>
           </Card>
+          </details>
         </div>
       </div>
     </RequireSession>

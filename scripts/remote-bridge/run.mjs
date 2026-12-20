@@ -168,7 +168,7 @@ async function runAgentHandoff(cmd) {
   const delivery = await deliverSaved(BRIDGE_HOME, p.handoff_id, (b) => api(b, HUB_API));
   if (delivery !== "delivered") console.error(`[bridge] result for ${p.handoff_id} ${delivery}; kept at ${file}`);
   await api({
-    action: "complete", command_id: cmd.id, ok: res.ok,
+    action: "complete", device_id: deviceId, claim_nonce: cmd.claim_nonce, command_id: cmd.id, ok: res.ok,
     result: {
       exit_code: res.ok ? 0 : 1,
       message: delivery === "delivered" ? `Answered handoff ${p.handoff_id}` : `Answer saved on the Mac (${delivery}); will be re-sent`,
@@ -193,7 +193,7 @@ async function loop() {
 
   // Leave queue rows unclaimed while agent slots are full, so nothing waits behind a long run.
   if (agentRuns.size >= MAX_AGENT_RUNS) return;
-  const poll = await api({ action: "poll", device_id: deviceId, limit: 5 });
+  const poll = await api({ action: "poll", protocol: 2, device_id: deviceId, limit: 5 });
   for (const cmd of poll.commands ?? []) {
     if (cmd.command_type === "agent_handoff") {
       const job = runAgentHandoff(cmd).catch((e) => console.error("[bridge] agent handoff crashed", e)).finally(() => agentRuns.delete(job));
@@ -203,11 +203,11 @@ async function loop() {
     console.log(`[bridge] run ${cmd.id} ${cmd.command_type}`);
     try {
       const result = await executeCommand(cmd);
-      await api({ action: "complete", command_id: cmd.id, ok: true, result });
+      await api({ action: "complete", device_id: deviceId, claim_nonce: cmd.claim_nonce, command_id: cmd.id, ok: true, result });
       console.log(`[bridge] done ${cmd.id}`);
     } catch (e) {
       await api({
-        action: "complete",
+        action: "complete", device_id: deviceId, claim_nonce: cmd.claim_nonce,
         command_id: cmd.id,
         ok: false,
         error: e instanceof Error ? e.message : String(e),

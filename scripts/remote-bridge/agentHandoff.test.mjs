@@ -33,7 +33,7 @@ chmodSync(join(bin, "claude"), 0o755);
 
 process.env.PATH = `${bin}:${process.env.PATH}`;
 process.env.ANTHROPIC_API_KEY = "sk-must-be-stripped";
-process.env.REMOTE_BRIDGE_HOME = join(root, "home");
+process.env.REMOTE_BRIDGE_HOME = root;
 process.env.REMOTE_BRIDGE_REPOS = JSON.stringify({ "o/r": repo });
 
 const { executeAgentHandoff } = await import("./agentHandoff.mjs");

@@ -185,3 +185,6 @@ verify_jwt = false
 # Do not put a static bearer token in the connector.
 [functions.control-center-mcp]
 verify_jwt = false
+
+[functions.mac-review]
+verify_jwt = false

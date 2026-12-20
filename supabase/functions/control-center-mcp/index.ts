@@ -8,6 +8,7 @@
  * Tools call the same Muse read, workboard write, and alert functions as
  * muse-executive, muse-workboard, and muse-alerts.
  */
+import { macMcp } from "../_shared/macReview.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   authorizationRedirect,
@@ -177,13 +178,17 @@ async function handleMcp(req: Request): Promise<Response> {
     return json(200, { jsonrpc: "2.0", id, result: {} });
   }
   if (method === "tools/list") {
-    return json(200, { jsonrpc: "2.0", id, result: { tools: CC_MCP_TOOLS } });
+    return json(200, { jsonrpc: "2.0", id, result: { tools: [...CC_MCP_TOOLS, ...await macMcp(sb, req.headers.get("authorization")!, "discover", {}).catch(() => [])] } });
   }
   if (method === "tools/call") {
     const name = String(params.name ?? "");
     const args = (typeof params.arguments === "object" && params.arguments && !Array.isArray(params.arguments)
       ? params.arguments
       : {}) as Record<string, unknown>;
+    if (name.startsWith("mac_")) {
+      const data = await macMcp(sb, req.headers.get("authorization")!, name, params.arguments).catch(() => null);
+      return rpcResult(id, data ? 200 : 403, data ?? { error: "Invalid request or Mac access unavailable" }, session);
+    }
     const result = await runControlCenterTool(name, args, sb, bearer.actor);
     return rpcResult(id, result.status, scrubSecrets(result.body), session);
   }

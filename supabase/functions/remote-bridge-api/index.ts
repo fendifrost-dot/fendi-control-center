@@ -40,7 +40,7 @@ async function authEnqueue(req: Request, body: Record<string, unknown>): Promise
   const key = req.headers.get("x-remote-bridge-enqueue-key") ?? body.enqueue_key;
   if (ENQUEUE_KEY && key === ENQUEUE_KEY) return true;
   const auth = req.headers.get("authorization") ?? "";
-  if (auth === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
+  if (SUPABASE_SERVICE_ROLE_KEY && auth === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
   if (auth.startsWith("Bearer ")) {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
     if (anonKey) {
@@ -109,23 +109,21 @@ serve(async (req) => {
   const action = String(body.action ?? "health");
 
   if (action === "health") {
+    if (!authBridge(req) && !(await authEnqueue(req, body))) return json({ error: "Unauthorized" }, 401);
     const { count } = await supabase
       .from("remote_command_queue")
       .select("id", { count: "exact", head: true })
       .eq("status", "queued");
     const { data: device } = await supabase
       .from("remote_bridge_devices")
-      .select("id, device_name, last_seen_at, status")
+      .select("last_seen_at")
       .eq("status", "active")
       .order("last_seen_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle();
     return json({
       ok: true,
-      bridge_token_configured: Boolean(BRIDGE_TOKEN),
-      enqueue_key_configured: Boolean(ENQUEUE_KEY),
       queued_commands: count ?? 0,
-      primary_device: device ?? null,
       online: device?.last_seen_at
         ? Date.now() - new Date(device.last_seen_at as string).getTime() < 60_000
         : false,
@@ -177,7 +175,7 @@ serve(async (req) => {
     let deviceId = body.device_id ? String(body.device_id) : null;
     if (deviceId) {
       const { data: known } = await supabase.from("remote_bridge_devices").select("id").eq("id", deviceId).eq("status", "active").maybeSingle();
-      if (!known) deviceId = null;
+      if (!known) return json({ error: "Inactive device" }, 403);
     }
     if (!deviceId) deviceId = await ensureDefaultDevice(supabase, deviceName);
     await supabase
@@ -188,11 +186,15 @@ serve(async (req) => {
   }
 
   if (action === "poll") {
-    const deviceId = body.device_id ? String(body.device_id) : await ensureDefaultDevice(supabase, body.device_name ? String(body.device_name) : null);
+    if (!body.device_id || body.protocol !== 2) return json({ error: "Update bridge before polling" }, 426);
+    const deviceId = String(body.device_id);
     const limit = Math.min(Number(body.limit ?? 5), 10);
+    const { data: active } = await supabase.from("remote_bridge_devices").select("id")
+      .eq("id", deviceId).eq("status", "active").maybeSingle();
+    if (!active) return json({ error: "Inactive device" }, 403);
     const now = new Date().toISOString();
 
-    const { data: rows, error } = await supabase.rpc("claim_remote_command_rows", {
+    const { data: rows, error } = await supabase.rpc("claim_remote_leased", {
       p_device_id: deviceId,
       p_limit: limit,
       p_now: now,
@@ -224,10 +226,14 @@ serve(async (req) => {
         completed_at: new Date().toISOString(),
       })
       .eq("id", commandId)
+      .eq("device_id", String(body.device_id ?? ""))
+      .eq("claim_nonce", String(body.claim_nonce ?? ""))
+      .eq("status", "claimed")
+      .gt("expires_at", new Date().toISOString())
       .select("id, command_type, reply_chat_id, source")
       .single();
 
-    if (updErr) return json({ error: updErr.message }, 500);
+    if (updErr) return json({ error: "Invalid claim" }, 409);
 
     if (cmd?.reply_chat_id && cmd.source === "telegram") {
       const msg = formatRemoteResultForTelegram(
