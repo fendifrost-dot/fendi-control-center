@@ -153,5 +153,10 @@ insert into remote_command_queue(status,expires_at) values('queued',now()+interv
   assert.equal((await legacy(crypto.randomUUID())).rows.length, 0);
   assert.ok((await legacy(uid)).rows[0].claim_nonce);
   assert.equal((await legacy(uid)).rows.length, 0);
+  await db.exec("update remote_bridge_devices set status='revoked'");
+  await assert.rejects(
+    db.exec("update remote_command_queue set status='completed'"),
+    /Inactive claim/,
+  );
   await db.close();
 });

@@ -40,7 +40,7 @@ async function authEnqueue(req: Request, body: Record<string, unknown>): Promise
   const key = req.headers.get("x-remote-bridge-enqueue-key") ?? body.enqueue_key;
   if (ENQUEUE_KEY && key === ENQUEUE_KEY) return true;
   const auth = req.headers.get("authorization") ?? "";
-  if (auth === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
+  if (SUPABASE_SERVICE_ROLE_KEY && auth === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
   if (auth.startsWith("Bearer ")) {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
     if (anonKey) {
@@ -189,6 +189,9 @@ serve(async (req) => {
     if (!body.device_id || body.protocol !== 2) return json({ error: "Update bridge before polling" }, 426);
     const deviceId = String(body.device_id);
     const limit = Math.min(Number(body.limit ?? 5), 10);
+    const { data: active } = await supabase.from("remote_bridge_devices").select("id")
+      .eq("id", deviceId).eq("status", "active").maybeSingle();
+    if (!active) return json({ error: "Inactive device" }, 403);
     const now = new Date().toISOString();
 
     const { data: rows, error } = await supabase.rpc("claim_remote_leased", {

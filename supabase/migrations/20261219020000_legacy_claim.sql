@@ -34,3 +34,18 @@ $$;
 
 revoke all on function public.claim_remote_leased(uuid,integer,timestamptz) from public,anon,authenticated;
 grant execute on function public.claim_remote_leased(uuid,integer,timestamptz) to service_role;
+
+-- Reject late legacy receipts even when a device was disabled after polling.
+create function public.guard_legacy_receipt() returns trigger language plpgsql
+set search_path=pg_catalog,public as $$
+begin
+  if old.claim_nonce is not null and old.status='claimed' and new.status in ('completed','failed') then
+    perform 1 from public.remote_bridge_devices where id=old.device_id and status='active' for share;
+    if not found or old.expires_at<=clock_timestamp() then raise exception 'Inactive claim'; end if;
+    new.claim_nonce := null;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_legacy_receipt() from public,anon,authenticated;
+create trigger guard_legacy_receipt before update of status on public.remote_command_queue
+for each row execute function public.guard_legacy_receipt();
