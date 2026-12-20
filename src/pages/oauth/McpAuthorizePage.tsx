@@ -126,6 +126,7 @@ export default function McpAuthorizePage() {
             workboard, missions, and posts; post status, reports, and comments; read and acknowledge
             alerts. It does not mint API tokens or reveal secrets.
           </p>
+          <p className="break-all">Client ID <code>{clientId}</code>. Check this ID before granting separate Mac access in Remote Mac. Existing grants for this ID apply on reconnection.</p>
           <p>Only a Control Center owner session can approve. {redirectHost ? `The connector will return to ${redirectHost}.` : null}</p>
           {session === undefined ? <p className="text-muted-foreground">Checking session…</p> : null}
           {session === null ? (

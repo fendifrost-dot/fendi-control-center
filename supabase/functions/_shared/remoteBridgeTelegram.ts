@@ -19,7 +19,7 @@ export async function tryHandleRemoteMacCommand(
   if (parsed.command_type === "ping") {
     const healthResp = await fetch(`${supabaseUrl}/functions/v1/remote-bridge-api`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },
       body: JSON.stringify({ action: "health" }),
     });
     const health = await healthResp.json().catch(() => ({}));
@@ -30,10 +30,6 @@ export async function tryHandleRemoteMacCommand(
         "Mac bridge status",
         `Bridge: ${online}`,
         `Queued: ${health.queued_commands ?? "?"}`,
-        `Token configured: ${health.bridge_token_configured ? "yes" : "no"}`,
-        health.primary_device?.last_seen_at
-          ? `Last seen: ${health.primary_device.last_seen_at}`
-          : "Last seen: never — run scripts/remote-bridge on your Mac",
       ].join("\n"),
     );
     return true;
