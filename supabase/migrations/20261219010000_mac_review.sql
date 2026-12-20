@@ -83,6 +83,17 @@ begin
       if mode<>'disabled' and not exists(select from public.cc_mcp_oauth_tokens
         where authorized_by_user_id=principal::uuid and client_id=args->>'client'
         and revoked_at is null and expires_at>t) then return null; end if;
+      -- Only accept a registration wholly bound to the selected provider.
+      -- Local inspector and mixed-provider callbacks cannot acquire Mac grants.
+      if mode<>'disabled' and not exists (
+        select from public.cc_mcp_oauth_clients c where c.client_id=args->>'client'
+        and cardinality(c.redirect_uris)>0 and not exists (
+          select from unnest(c.redirect_uris) uri where not coalesce(case a
+            when 'ChatGPT' then uri ~ '^https://(www[.])?(chatgpt[.]com|chat[.]openai[.]com)/'
+            when 'Claude' then uri ~ '^https://(www[.])?claude[.](ai|com)/'
+            else false end,false)
+        )
+      ) then return null; end if;
       delete from permissions where agent=a;
       if mode<>'disabled' then insert into permissions values(a,args->>'client',mode); end if;
     else update station set paused=(op='pause');
@@ -137,6 +148,11 @@ begin
         update jobs set state='executing',changed=t where id=j.id;
         return jsonb_build_object('action',j.action);
       elsif op='complete' and j.state='executing' then
+        if result not in ('blocked','failed','absent') and not (
+          (j.action='ping' and result='pong') or
+          (j.action='luna_status' and result in ('running','closed')) or
+          (j.action='luna_activate' and result='activated')
+        ) then return null; end if;
         update jobs set state=case when result in ('pong','running','closed','activated')
           then 'completed' else 'failed' end, outcome=result,changed=t where id=j.id;
         return '{"ok":true}';

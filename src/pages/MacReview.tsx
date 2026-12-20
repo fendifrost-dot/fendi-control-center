@@ -60,6 +60,7 @@ function Permission({
         {agent}
         <select
           className={selectStyle + " mt-2"}
+          disabled={agent === "Grokbot"}
           value={mode}
           onChange={(e) => setMode(e.target.value)}
         >
@@ -69,6 +70,11 @@ function Permission({
           <option disabled>Supervised control · unavailable</option>
         </select>
       </label>
+      {agent === "Grokbot" && (
+        <p className="text-xs text-muted-foreground">
+          Waiting for a verified connector.
+        </p>
+      )}
       {mode !== "disabled" && (
         <select
           aria-label={agent + " OAuth client"}
