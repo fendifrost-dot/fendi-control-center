@@ -34,7 +34,7 @@ Local stop works without network access. Use Control-C or create `$HOME/.mac-rev
 
 ## Reproduce checks
 
-Run npm ci, npm run lint, npm run regression:build, npm test and npm run test:deno. The Mac CI job in `.github/workflows/ci.yml` installs isolated PGlite and runs `scripts/mac-review-tests/queue.mjs` plus the Deno contract test. Also run the bridge and Swift fixtures.
+Run npm ci, npm run lint, npm run regression:build, npm test and npm run test:deno. Install the isolated test dependency with `npm install --no-save --ignore-scripts --prefix scripts/mac-review-tests @electric-sql/pglite@0.6.3`, then use `npm run test:mac` for the PostgreSQL lifecycle and Deno contract checks. Existing CI does not invoke this new script. Also run the bridge and Swift fixtures.
 
 ```sh
 node --test scripts/remote-bridge/*.test.mjs
